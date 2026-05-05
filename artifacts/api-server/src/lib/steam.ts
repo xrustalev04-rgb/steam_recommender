@@ -108,3 +108,22 @@ export const GENRE_TAGS = [
   "Turn-Based", "Real-Time", "Card Game", "Stealth", "Fighting", "MOBA",
   "Battle Royale", "Visual Novel", "Management", "City Builder",
 ];
+
+export interface SteamSpyGame {
+  appid: number;
+  name: string;
+}
+
+export async function getTopGamesByTag(tag: string, limit = 30): Promise<SteamSpyGame[]> {
+  try {
+    const url = `https://steamspy.com/api.php?request=tag&tag=${encodeURIComponent(tag)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return [];
+    const data = await res.json() as Record<string, { appid: number; name: string }>;
+    return Object.values(data)
+      .slice(0, limit)
+      .map(g => ({ appid: Number(g.appid), name: g.name }));
+  } catch {
+    return [];
+  }
+}

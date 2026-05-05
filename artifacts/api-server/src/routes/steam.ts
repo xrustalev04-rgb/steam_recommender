@@ -12,6 +12,7 @@ import {
   getSteamProfile,
   getOwnedGames,
   getAppDetailsForMany,
+  getTopGamesByTag,
 } from "../lib/steam";
 import {
   buildPreferenceVector,
@@ -154,6 +155,52 @@ router.post("/steam/import/:steamId", async (req, res): Promise<void> => {
   await db.update(usersTable)
     .set({ preferenceVector, vectorUpdatedAt: new Date(), updatedAt: new Date() })
     .where(eq(usersTable.steamId, steamId));
+
+  // Seed catalog: fetch popular games in user's top genres from SteamSpy
+  // so there are non-owned games to recommend
+  const genreCounts: Record<string, number> = {};
+  for (const { genres } of gamesWithPlaytime) {
+    for (const g of genres) genreCounts[g] = (genreCounts[g] ?? 0) + 1;
+  }
+  const topGenres = Object.entries(genreCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([g]) => g);
+
+  const ownedSet = new Set(TOP_GAMES.map(g => g.appid));
+
+  const catalogIds = new Set<number>();
+  for (const genre of topGenres) {
+    const spyGames = await getTopGamesByTag(genre, 40);
+    for (const sg of spyGames) {
+      if (!ownedSet.has(sg.appid)) catalogIds.add(sg.appid);
+    }
+  }
+
+  const existingRows = await db.select({ appId: gamesTable.appId }).from(gamesTable);
+  const existingIds = new Set(existingRows.map(r => r.appId));
+  const newIds = [...catalogIds].filter(id => !existingIds.has(id)).slice(0, 60);
+
+  if (newIds.length > 0) {
+    req.log.info({ count: newIds.length }, "Seeding catalog with non-owned popular games");
+    const catalogDetails = await getAppDetailsForMany(newIds, 5);
+    for (const [appId, details] of catalogDetails.entries()) {
+      const cGenres = extractGenresFromDetails(details);
+      const cTags = extractTagsFromDetails(details);
+      const embedding = buildGameEmbedding(cGenres, cTags);
+      await db.insert(gamesTable).values({
+        appId,
+        name: details.name,
+        headerImageUrl: details.header_image ?? `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`,
+        shortDescription: details.short_description ?? "",
+        genres: cGenres,
+        tags: cTags,
+        embedding,
+        metacriticScore: details.metacritic?.score ?? null,
+        releaseDate: details.release_date?.date ?? null,
+      }).onConflictDoNothing();
+    }
+  }
 
   res.json({
     steamId,
