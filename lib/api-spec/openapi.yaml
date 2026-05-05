@@ -1,22 +1,27 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Steam Game Recommendation API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: steam
+    description: Steam integration
+  - name: recommendations
+    description: Game recommendations
+  - name: favorites
+    description: Favorite games
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +29,248 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /steam/profile/{steamId}:
+    get:
+      operationId: getSteamProfile
+      tags: [steam]
+      summary: Get Steam player profile
+      parameters:
+        - name: steamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Steam player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteamProfile"
+        "404":
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /steam/import/{steamId}:
+    post:
+      operationId: importLibrary
+      tags: [steam]
+      summary: Import Steam game library and calculate preference vector
+      parameters:
+        - name: steamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Library imported successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Steam profile not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /steam/library/{steamId}:
+    get:
+      operationId: getLibrary
+      tags: [steam]
+      summary: Get imported game library for a user
+      parameters:
+        - name: steamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User game library
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserGame"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /recommendations/{steamId}:
+    get:
+      operationId: getRecommendations
+      tags: [recommendations]
+      summary: Get game recommendations for a Steam user
+      parameters:
+        - name: steamId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+        - name: genres
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Comma-separated genre filter
+        - name: tags
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Comma-separated tag filter
+        - name: minScore
+          in: query
+          required: false
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of recommended games
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendationsResponse"
+        "404":
+          description: User not found or library not imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /favorites:
+    get:
+      operationId: getFavorites
+      tags: [favorites]
+      summary: Get all favorite games for a user
+      parameters:
+        - name: steamId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of favorite games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FavoriteGame"
+
+  /favorites/{gameId}:
+    post:
+      operationId: addFavorite
+      tags: [favorites]
+      summary: Add a game to favorites
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddFavoriteBody"
+      responses:
+        "201":
+          description: Added to favorites
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteGame"
+        "409":
+          description: Already in favorites
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    delete:
+      operationId: removeFavorite
+      tags: [favorites]
+      summary: Remove a game from favorites
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemoveFavoriteBody"
+      responses:
+        "204":
+          description: Removed from favorites
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /games/stats/{steamId}:
+    get:
+      operationId: getLibraryStats
+      tags: [steam]
+      summary: Get library statistics for a user
+      parameters:
+        - name: steamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Library statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryStats"
+
+  /games/genres:
+    get:
+      operationId: getAvailableGenres
+      tags: [recommendations]
+      summary: Get all available genres and tags for filtering
+      responses:
+        "200":
+          description: Available genres and tags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailableFilters"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +281,247 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    SteamProfile:
+      type: object
+      properties:
+        steamId:
+          type: string
+        personaName:
+          type: string
+        avatarUrl:
+          type: string
+        profileUrl:
+          type: string
+        realName:
+          type: ["string", "null"]
+        countryCode:
+          type: ["string", "null"]
+        lastOnline:
+          type: ["integer", "null"]
+      required:
+        - steamId
+        - personaName
+        - avatarUrl
+        - profileUrl
+
+    ImportResult:
+      type: object
+      properties:
+        steamId:
+          type: string
+        gamesImported:
+          type: integer
+        vectorCalculated:
+          type: boolean
+        message:
+          type: string
+      required:
+        - steamId
+        - gamesImported
+        - vectorCalculated
+        - message
+
+    UserGame:
+      type: object
+      properties:
+        appId:
+          type: integer
+        name:
+          type: string
+        playtimeForever:
+          type: integer
+        playtime2Weeks:
+          type: ["integer", "null"]
+        imgIconUrl:
+          type: string
+        headerImageUrl:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - appId
+        - name
+        - playtimeForever
+        - imgIconUrl
+        - headerImageUrl
+        - genres
+        - tags
+
+    RecommendedGame:
+      type: object
+      properties:
+        appId:
+          type: integer
+        name:
+          type: string
+        headerImageUrl:
+          type: string
+        shortDescription:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        matchScore:
+          type: number
+        isFavorite:
+          type: boolean
+        metacriticScore:
+          type: ["integer", "null"]
+        releaseDate:
+          type: ["string", "null"]
+      required:
+        - appId
+        - name
+        - headerImageUrl
+        - shortDescription
+        - genres
+        - tags
+        - matchScore
+        - isFavorite
+
+    RecommendationsResponse:
+      type: object
+      properties:
+        steamId:
+          type: string
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecommendedGame"
+        totalFound:
+          type: integer
+        vectorAge:
+          type: ["string", "null"]
+      required:
+        - steamId
+        - recommendations
+        - totalFound
+
+    FavoriteGame:
+      type: object
+      properties:
+        id:
+          type: integer
+        steamId:
+          type: string
+        gameId:
+          type: integer
+        gameName:
+          type: string
+        headerImageUrl:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        addedAt:
+          type: string
+      required:
+        - id
+        - steamId
+        - gameId
+        - gameName
+        - headerImageUrl
+        - genres
+        - addedAt
+
+    AddFavoriteBody:
+      type: object
+      properties:
+        steamId:
+          type: string
+        gameName:
+          type: string
+        headerImageUrl:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+      required:
+        - steamId
+        - gameName
+        - headerImageUrl
+        - genres
+
+    RemoveFavoriteBody:
+      type: object
+      properties:
+        steamId:
+          type: string
+      required:
+        - steamId
+
+    LibraryStats:
+      type: object
+      properties:
+        totalGames:
+          type: integer
+        totalPlaytimeHours:
+          type: number
+        topGenres:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenreCount"
+        topTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenreCount"
+        mostPlayedGames:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserGame"
+        averagePlaytimeHours:
+          type: number
+      required:
+        - totalGames
+        - totalPlaytimeHours
+        - topGenres
+        - topTags
+        - mostPlayedGames
+        - averagePlaytimeHours
+
+    GenreCount:
+      type: object
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+      required:
+        - name
+        - count
+
+    AvailableFilters:
+      type: object
+      properties:
+        genres:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - genres
+        - tags
