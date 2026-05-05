@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "4vQUsQ13iMPV7w1hFrOD2"
+uri = "file://DOCUMENTATION.txt"
+type = "text"
+title = "Документация по разделам SteamRecs"
