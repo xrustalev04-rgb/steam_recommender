@@ -55,24 +55,73 @@ async function getAppDetails(appId: number): Promise<SteamAppDetails | null> {
   }
 }
 
+async function fetchSteamSpyList(request: string): Promise<SteamSpyEntry[]> {
+  try {
+    const url = `https://steamspy.com/api.php?request=${request}`;
+    console.log(`  Fetching SteamSpy ${request}...`);
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) { console.warn(`  SteamSpy ${request} returned ${res.status}`); return []; }
+    const data = await res.json() as Record<string, SteamSpyEntry>;
+    return Object.values(data).map(g => ({ appid: Number(g.appid), name: g.name }));
+  } catch (e) {
+    console.warn(`  SteamSpy ${request} failed:`, e);
+    return [];
+  }
+}
+
+async function fetchSteamSpyTag(tag: string): Promise<SteamSpyEntry[]> {
+  try {
+    const url = `https://steamspy.com/api.php?request=tag&tag=${encodeURIComponent(tag)}`;
+    console.log(`  Fetching SteamSpy tag: ${tag}...`);
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) return [];
+    const data = await res.json() as Record<string, SteamSpyEntry>;
+    return Object.values(data).slice(0, 60).map(g => ({ appid: Number(g.appid), name: g.name }));
+  } catch {
+    return [];
+  }
+}
+
 async function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 async function main() {
-  console.log("Fetching top 100 games from SteamSpy (top100forever)...");
-  const spyRes = await fetch("https://steamspy.com/api.php?request=top100forever", {
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!spyRes.ok) throw new Error(`SteamSpy returned ${spyRes.status}`);
-  const spyData = await spyRes.json() as Record<string, SteamSpyEntry>;
-  const topGames = Object.values(spyData).map(g => ({ appid: Number(g.appid), name: g.name }));
-  console.log(`Got ${topGames.length} entries from SteamSpy.`);
+  const TARGET = 300;
 
+  console.log("Collecting game IDs from multiple SteamSpy sources...");
+
+  const [forever, inWeeks, owned] = await Promise.all([
+    fetchSteamSpyList("top100forever"),
+    fetchSteamSpyList("top100in2weeks"),
+    fetchSteamSpyList("top100owned"),
+  ]);
+
+  const seenIds = new Set<number>();
+  const candidates: SteamSpyEntry[] = [];
+
+  for (const g of [...forever, ...inWeeks, ...owned]) {
+    if (!seenIds.has(g.appid)) { seenIds.add(g.appid); candidates.push(g); }
+  }
+
+  // If we still need more, pull from genre tags
+  const extraTags = ["RPG", "Strategy", "Simulation", "Indie", "Horror", "Puzzle", "Fighting", "Roguelike"];
+  for (const tag of extraTags) {
+    if (seenIds.size >= TARGET + 100) break;
+    await sleep(300);
+    const tagGames = await fetchSteamSpyTag(tag);
+    for (const g of tagGames) {
+      if (!seenIds.has(g.appid)) { seenIds.add(g.appid); candidates.push(g); }
+    }
+  }
+
+  console.log(`Total unique candidates collected: ${candidates.length}`);
+
+  // Filter out already-in-DB games
   const existing = await db.select({ appId: gamesTable.appId }).from(gamesTable);
   const existingIds = new Set(existing.map(r => r.appId));
-  const newGames = topGames.filter(g => !existingIds.has(g.appid));
-  console.log(`Already in DB: ${existingIds.size}. New to fetch: ${newGames.length}`);
+  const newGames = candidates.filter(g => !existingIds.has(g.appid)).slice(0, TARGET);
+  console.log(`Already in DB: ${existingIds.size}. Fetching details for ${newGames.length} new games...`);
 
   let inserted = 0;
   let skipped = 0;
@@ -104,16 +153,17 @@ async function main() {
           releaseDate: details.release_date?.date ?? null,
         }).onConflictDoNothing();
         inserted++;
-        process.stdout.write(`\r  Progress: ${inserted} inserted, ${skipped} skipped (${i + j + 1}/${newGames.length})`);
       } catch {
         skipped++;
       }
     }
 
-    if (i + BATCH < newGames.length) await sleep(250);
+    process.stdout.write(`\r  Progress: ${inserted} inserted, ${skipped} failed/skipped — ${i + batch.length}/${newGames.length}`);
+    if (i + BATCH < newGames.length) await sleep(200);
   }
 
-  console.log(`\nDone! Inserted: ${inserted}, Skipped/failed: ${skipped}`);
+  console.log(`\n\nDone! Inserted: ${inserted}, Skipped/failed: ${skipped}`);
+  console.log(`Catalog total: ~${existingIds.size + inserted} games`);
   process.exit(0);
 }
 
