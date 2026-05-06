@@ -13,6 +13,7 @@ import {
   getOwnedGames,
   getAppDetailsForMany,
   getTopGamesByTag,
+  resolveToSteamId,
 } from "../lib/steam";
 import {
   buildPreferenceVector,
@@ -31,7 +32,14 @@ router.get("/steam/profile/:steamId", async (req, res): Promise<void> => {
     return;
   }
 
-  const profile = await getSteamProfile(params.data.steamId);
+  // Resolve vanity URL / custom name → 64-bit SteamID if needed
+  const resolvedId = await resolveToSteamId(params.data.steamId);
+  if (!resolvedId) {
+    res.status(404).json({ error: "Steam profile not found or vanity URL could not be resolved" });
+    return;
+  }
+
+  const profile = await getSteamProfile(resolvedId);
   if (!profile) {
     res.status(404).json({ error: "Steam profile not found" });
     return;

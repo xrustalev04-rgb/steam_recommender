@@ -4,6 +4,24 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Loader2, AlertCircle } from "lucide-react";
 
+/**
+ * Extracts the identifier from a steamcommunity.com URL or returns the raw input.
+ * e.g. "https://steamcommunity.com/id/username/" → "username"
+ *      "https://steamcommunity.com/profiles/76561198.../" → "76561198..."
+ *      "username" → "username"
+ */
+function parseInput(raw: string): string {
+  const trimmed = raw.trim();
+
+  const profilesMatch = trimmed.match(/steamcommunity\.com\/profiles\/(\d+)/);
+  if (profilesMatch) return profilesMatch[1];
+
+  const idMatch = trimmed.match(/steamcommunity\.com\/id\/([^/?#\s]+)/);
+  if (idMatch) return idMatch[1];
+
+  return trimmed;
+}
+
 export default function Home() {
   const { setCurrentSteamId } = useSteam();
   const [input, setInput] = useState("");
@@ -12,21 +30,21 @@ export default function Home() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const steamId = input.trim();
-    if (!steamId) return;
+    const identifier = parseInput(input);
+    if (!identifier) return;
 
     setIsChecking(true);
     setError(null);
 
     try {
-      const res = await fetch(`/api/steam/profile/${encodeURIComponent(steamId)}`);
+      const res = await fetch(`/api/steam/profile/${encodeURIComponent(identifier)}`);
 
       if (res.status === 404) {
-        setError("Профиль Steam не найден. Проверьте правильность Steam ID.");
+        setError("Профиль Steam не найден. Проверьте Steam ID или никнейм — он должен совпадать с адресом вашей страницы в Steam.");
         return;
       }
       if (res.status === 400) {
-        setError("Некорректный Steam ID. Убедитесь, что вы вводите 64-битный числовой идентификатор.");
+        setError("Не удалось подключиться к Steam. Попробуйте позже.");
         return;
       }
       if (!res.ok) {
@@ -40,7 +58,8 @@ export default function Home() {
         return;
       }
 
-      setCurrentSteamId(steamId);
+      // Используем числовой steamId из ответа (всегда 64-битный), а не то, что ввёл пользователь
+      setCurrentSteamId(profile.steamId);
     } catch {
       setError("Ошибка соединения. Проверьте подключение к интернету.");
     } finally {
@@ -59,7 +78,7 @@ export default function Home() {
           </div>
           <h1 className="text-3xl font-bold text-white tracking-tight">Рекомендации игр Steam</h1>
           <p className="text-[#8f98a0]">
-            Введите ваш Steam ID, чтобы найти следующую любимую игру. Мы анализируем вашу библиотеку и подбираем игры, в которые вы действительно будете играть.
+            Введите ваш Steam ID или никнейм из ссылки профиля, чтобы найти следующую любимую игру.
           </p>
         </div>
 
@@ -67,7 +86,7 @@ export default function Home() {
           <Input
             value={input}
             onChange={(e) => { setInput(e.target.value); setError(null); }}
-            placeholder="64-битный Steam ID (напр. 76561198...)"
+            placeholder="Никнейм, Steam ID или ссылка на профиль"
             disabled={isChecking}
             className="w-full pl-10 py-6 text-lg bg-[#2a475e] border-[#1b2838] focus-visible:ring-[#66c0f4] text-white disabled:opacity-60"
           />
@@ -95,12 +114,13 @@ export default function Home() {
         {isChecking && (
           <div className="text-center text-sm text-[#66c0f4] flex items-center justify-center gap-2">
             <Loader2 size={14} className="animate-spin" />
-            Проверяем профиль...
+            Ищем профиль...
           </div>
         )}
 
-        <div className="text-center text-sm text-[#8f98a0]">
-          Убедитесь, что данные об играх в вашем профиле Steam открыты для всех (настройки приватности → Публичный).
+        <div className="text-center text-sm text-[#8f98a0] space-y-1">
+          <p>Принимаются: никнейм из ссылки профиля, 64-битный Steam ID или полная ссылка на профиль.</p>
+          <p>Убедитесь, что данные об играх в вашем профиле открыты для всех (настройки приватности → Публичный).</p>
         </div>
       </div>
     </div>

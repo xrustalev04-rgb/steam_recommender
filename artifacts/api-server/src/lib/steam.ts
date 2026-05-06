@@ -34,6 +34,51 @@ export interface SteamAppDetails {
   release_date?: { date: string };
 }
 
+/**
+ * Resolves any Steam identifier to a 64-bit SteamID.
+ * Accepts:
+ *   - 64-bit numeric ID       (76561198xxxxxxxxx)
+ *   - Vanity URL name         (username)
+ *   - Full profile URL        (https://steamcommunity.com/id/username/)
+ *   - Full profiles URL       (https://steamcommunity.com/profiles/76561198.../)
+ */
+export async function resolveToSteamId(identifier: string): Promise<string | null> {
+  if (!STEAM_API_KEY) throw new Error("STEAM_API_KEY not configured");
+
+  const trimmed = identifier.trim().replace(/\/+$/, ""); // strip trailing slashes
+
+  // Full URL: steamcommunity.com/profiles/76561198...
+  const profilesMatch = trimmed.match(/steamcommunity\.com\/profiles\/(\d{17})/);
+  if (profilesMatch) return profilesMatch[1];
+
+  // Full URL: steamcommunity.com/id/vanityname
+  const idUrlMatch = trimmed.match(/steamcommunity\.com\/id\/([^/?#]+)/);
+  if (idUrlMatch) return resolveVanityUrl(idUrlMatch[1]);
+
+  // Already a 64-bit SteamID (17 digits)
+  if (/^\d{17}$/.test(trimmed)) return trimmed;
+
+  // Treat everything else as a vanity URL name
+  return resolveVanityUrl(trimmed);
+}
+
+async function resolveVanityUrl(vanity: string): Promise<string | null> {
+  if (!STEAM_API_KEY) return null;
+  try {
+    const url = `${STEAM_API_BASE}/ISteamUser/ResolveVanityURL/v0001/?key=${STEAM_API_KEY}&vanityurl=${encodeURIComponent(vanity)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = await res.json() as { response: { steamid?: string; success: number } };
+    if (data.response.success === 1 && data.response.steamid) {
+      return data.response.steamid;
+    }
+    return null;
+  } catch (err) {
+    logger.warn({ vanity, err }, "Failed to resolve vanity URL");
+    return null;
+  }
+}
+
 export async function getSteamProfile(steamId: string): Promise<SteamPlayerSummary | null> {
   if (!STEAM_API_KEY) throw new Error("STEAM_API_KEY not configured");
 
