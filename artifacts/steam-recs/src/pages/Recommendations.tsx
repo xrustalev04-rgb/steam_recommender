@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useParams } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -7,12 +7,15 @@ import {
   useAddFavorite,
   useRemoveFavorite,
   useGetAvailableGenres,
+  useImportLibrary,
   getGetFavoritesQueryKey,
   getGetRecommendationsQueryKey,
+  getGetLibraryStatsQueryKey,
+  getGetLibraryQueryKey,
 } from "@workspace/api-client-react";
 import { GameCard } from "@/components/GameCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Filter, SlidersHorizontal, Tag, Layers, X, Search } from "lucide-react";
+import { Filter, SlidersHorizontal, Tag, Layers, X, Search, Loader2, RefreshCw } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -29,12 +32,15 @@ export default function Recommendations() {
   const [genreSearch, setGenreSearch] = useState("");
   const [tagSearch, setTagSearch] = useState("");
 
+  // Флаг: авто-импорт уже запущен в этой сессии
+  const autoImportTriggered = useRef(false);
+
   const { data: filtersData } = useGetAvailableGenres();
 
   const genresQuery = selectedGenres.length > 0 ? selectedGenres.join(",") : undefined;
   const tagsQuery = selectedTags.length > 0 ? selectedTags.join(",") : undefined;
 
-  const { data: recommendationsData, isLoading } = useGetRecommendations(
+  const { data: recommendationsData, isLoading: recsLoading } = useGetRecommendations(
     steamId,
     { genres: genresQuery, tags: tagsQuery, limit: 24 },
     {
@@ -48,6 +54,31 @@ export default function Recommendations() {
       },
     }
   );
+
+  const importLibrary = useImportLibrary({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetRecommendationsQueryKey(steamId) });
+        queryClient.invalidateQueries({ queryKey: getGetLibraryStatsQueryKey(steamId) });
+        queryClient.invalidateQueries({ queryKey: getGetLibraryQueryKey(steamId) });
+        queryClient.invalidateQueries({ queryKey: getGetFavoritesQueryKey({ steamId }) });
+      },
+    },
+  });
+
+  // Авто-импорт: запускается один раз, если запрос вернул 0 рекомендаций
+  useEffect(() => {
+    if (
+      !recsLoading &&
+      recommendationsData !== undefined &&
+      recommendationsData.recommendations.length === 0 &&
+      !autoImportTriggered.current &&
+      !importLibrary.isPending
+    ) {
+      autoImportTriggered.current = true;
+      importLibrary.mutate({ steamId });
+    }
+  }, [recsLoading, recommendationsData, steamId]);
 
   const { data: favorites } = useGetFavorites(
     { steamId },
@@ -97,6 +128,10 @@ export default function Recommendations() {
 
   const favoriteGameIds = new Set(favorites?.map(f => f.gameId) ?? []);
   const activeFilters = selectedGenres.length + selectedTags.length;
+
+  // Состояние загрузки: либо первичный запрос, либо авто-импорт
+  const isImporting = importLibrary.isPending;
+  const isLoading = recsLoading || isImporting;
 
   const handleToggleFavorite = (game: any) => {
     const isFav = favoriteGameIds.has(game.appId);
@@ -257,16 +292,48 @@ export default function Recommendations() {
 
       {/* Результаты */}
       <div className="flex-1 space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Рекомендации для вас</h1>
-          <p className="text-muted-foreground mt-1">
-            {recommendationsData
-              ? `Найдено ${recommendationsData.totalFound} игр на основе вашей статистики`
-              : "Анализируем ваши игровые предпочтения..."}
-          </p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Рекомендации для вас</h1>
+            <p className="text-muted-foreground mt-1">
+              {isImporting
+                ? "Анализируем библиотеку и формируем подборку..."
+                : recommendationsData
+                ? `Найдено ${recommendationsData.totalFound} игр на основе вашей статистики`
+                : "Загружаем рекомендации..."}
+            </p>
+          </div>
+          {/* Кнопка ручного обновления (после первой загрузки) */}
+          {!isImporting && (recommendationsData?.recommendations.length ?? 0) > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                autoImportTriggered.current = false;
+                importLibrary.mutate({ steamId });
+              }}
+              disabled={isImporting}
+              className="flex-shrink-0"
+            >
+              <RefreshCw size={14} className="mr-1.5" />
+              Обновить
+            </Button>
+          )}
         </div>
 
-        {isLoading ? (
+        {/* Состояние авто-импорта */}
+        {isImporting && (
+          <div className="flex flex-col items-center justify-center py-16 text-center border border-dashed rounded-lg bg-card/30">
+            <Loader2 className="h-10 w-10 text-primary mb-4 animate-spin" />
+            <h3 className="text-xl font-bold mb-2">Формируем подборку</h3>
+            <p className="text-muted-foreground max-w-md">
+              Загружаем вашу библиотеку Steam и подбираем игры по вашим предпочтениям. Это займёт около минуты.
+            </p>
+          </div>
+        )}
+
+        {/* Скелетон пока грузится запрос рекомендаций */}
+        {!isImporting && recsLoading && (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
             {Array.from({ length: 12 }).map((_, i) => (
               <div key={i} className="flex flex-col space-y-3">
@@ -276,24 +343,43 @@ export default function Recommendations() {
               </div>
             ))}
           </div>
-        ) : recommendationsData?.recommendations.length === 0 ? (
+        )}
+
+        {/* Нет результатов (после загрузки и импорта) */}
+        {!isImporting && !recsLoading && recommendationsData?.recommendations.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed rounded-lg bg-card/30">
             <SlidersHorizontal className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
             <h3 className="text-xl font-bold mb-2">Игры не найдены</h3>
             <p className="text-muted-foreground max-w-md">
               {activeFilters > 0
-                ? "Попробуйте снять некоторые фильтры или сначала импортируйте библиотеку Steam."
-                : "Сначала синхронизируйте библиотеку Steam, чтобы мы могли составить рекомендации."}
+                ? "Попробуйте снять некоторые фильтры или обновить подборку."
+                : "Не удалось сформировать подборку. Убедитесь, что библиотека Steam открыта для просмотра."}
             </p>
-            {activeFilters > 0 && (
+            {activeFilters > 0 ? (
               <Button variant="outline" size="sm" className="mt-4" onClick={clearAll}>
                 Сбросить все фильтры
               </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={() => {
+                  autoImportTriggered.current = false;
+                  importLibrary.mutate({ steamId });
+                }}
+              >
+                <RefreshCw size={14} className="mr-1.5" />
+                Попробовать снова
+              </Button>
             )}
           </div>
-        ) : (
+        )}
+
+        {/* Сетка карточек */}
+        {!isImporting && !recsLoading && (recommendationsData?.recommendations.length ?? 0) > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {recommendationsData?.recommendations.map(game => (
+            {recommendationsData!.recommendations.map(game => (
               <GameCard
                 key={game.appId}
                 game={game}
