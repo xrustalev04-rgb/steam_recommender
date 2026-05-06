@@ -139,7 +139,7 @@ export default function Dashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-primary" />
-                  Самые играемые игры
+                  Ваш топ игр
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex-1">

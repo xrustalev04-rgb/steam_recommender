@@ -49,28 +49,29 @@ export function Sidebar() {
             </Link>
           );
         })}
+
+        <div className="pt-2 border-t border-sidebar-border">
+          <button
+            onClick={() => setCurrentSteamId(null)}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors text-sm"
+          >
+            <LogOut size={18} />
+            Сменить аккаунт
+          </button>
+        </div>
       </nav>
 
       <div className="p-4 border-t border-sidebar-border">
         {profile && (
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 overflow-hidden">
-              <Avatar className="h-10 w-10 border border-border">
-                <AvatarImage src={profile.avatarUrl} />
-                <AvatarFallback>{profile.personaName.slice(0, 2)}</AvatarFallback>
-              </Avatar>
-              <div className="overflow-hidden">
-                <p className="text-sm font-medium text-foreground truncate">{profile.personaName}</p>
-                <p className="text-xs text-muted-foreground truncate">{profile.steamId}</p>
-              </div>
+          <div className="flex items-center gap-3 overflow-hidden">
+            <Avatar className="h-10 w-10 border border-border flex-shrink-0">
+              <AvatarImage src={profile.avatarUrl} />
+              <AvatarFallback>{profile.personaName.slice(0, 2)}</AvatarFallback>
+            </Avatar>
+            <div className="overflow-hidden">
+              <p className="text-sm font-medium text-foreground truncate">{profile.personaName}</p>
+              <p className="text-xs text-muted-foreground truncate">{profile.steamId}</p>
             </div>
-            <button
-              onClick={() => setCurrentSteamId(null)}
-              className="p-2 text-muted-foreground hover:text-destructive transition-colors"
-              title="Выйти"
-            >
-              <LogOut size={16} />
-            </button>
           </div>
         )}
       </div>
