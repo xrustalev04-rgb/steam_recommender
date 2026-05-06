@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useParams } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,11 +12,12 @@ import {
 } from "@workspace/api-client-react";
 import { GameCard } from "@/components/GameCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Filter, SlidersHorizontal, Tag, Layers, X } from "lucide-react";
+import { Filter, SlidersHorizontal, Tag, Layers, X, Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 
 export default function Recommendations() {
   const params = useParams<{ steamId: string }>();
@@ -25,6 +26,8 @@ export default function Recommendations() {
 
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [genreSearch, setGenreSearch] = useState("");
+  const [tagSearch, setTagSearch] = useState("");
 
   const { data: filtersData } = useGetAvailableGenres();
 
@@ -78,6 +81,20 @@ export default function Recommendations() {
     setSelectedTags([]);
   };
 
+  const filteredGenres = useMemo(() => {
+    const all = filtersData?.genres ?? [];
+    if (!genreSearch.trim()) return all;
+    const q = genreSearch.toLowerCase();
+    return all.filter(g => g.toLowerCase().includes(q));
+  }, [filtersData?.genres, genreSearch]);
+
+  const filteredTags = useMemo(() => {
+    const all = filtersData?.tags ?? [];
+    if (!tagSearch.trim()) return all;
+    const q = tagSearch.toLowerCase();
+    return all.filter(t => t.toLowerCase().includes(q));
+  }, [filtersData?.tags, tagSearch]);
+
   const favoriteGameIds = new Set(favorites?.map(f => f.gameId) ?? []);
   const activeFilters = selectedGenres.length + selectedTags.length;
 
@@ -100,11 +117,12 @@ export default function Recommendations() {
 
   return (
     <div className="flex flex-col lg:flex-row gap-8 min-h-[calc(100vh-4rem)]">
+      {/* Панель фильтров */}
       <div className="w-full lg:w-64 flex-shrink-0 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Filter size={18} className="text-primary" />
-            Filters
+            Фильтры
             {activeFilters > 0 && (
               <Badge variant="secondary" className="ml-1 text-xs">
                 {activeFilters}
@@ -113,19 +131,29 @@ export default function Recommendations() {
           </h2>
           {activeFilters > 0 && (
             <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground h-7 px-2 text-xs">
-              <X size={12} className="mr-1" /> Clear all
+              <X size={12} className="mr-1" /> Сбросить
             </Button>
           )}
         </div>
 
         <div className="bg-card border border-card-border rounded-lg p-4 space-y-5">
+          {/* Жанры */}
           <div>
             <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-              <Layers size={13} /> Genres
+              <Layers size={13} /> Жанры
             </h3>
-            <ScrollArea className="h-[220px] pr-3">
+            <div className="relative mb-2">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={genreSearch}
+                onChange={e => setGenreSearch(e.target.value)}
+                placeholder="Поиск жанра..."
+                className="pl-8 h-8 text-xs bg-background/50 border-border"
+              />
+            </div>
+            <ScrollArea className="h-[200px] pr-3">
               <div className="space-y-2.5">
-                {filtersData?.genres.map(genre => (
+                {filteredGenres.map(genre => (
                   <div key={genre} className="flex items-center space-x-2">
                     <Checkbox
                       id={`genre-${genre}`}
@@ -147,17 +175,30 @@ export default function Recommendations() {
                     ))}
                   </div>
                 )}
+                {filtersData && filteredGenres.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-2">Жанры не найдены</p>
+                )}
               </div>
             </ScrollArea>
           </div>
 
+          {/* Теги */}
           <div className="border-t border-border pt-4">
             <h3 className="font-semibold mb-3 text-sm text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-              <Tag size={13} /> Tags
+              <Tag size={13} /> Теги
             </h3>
-            <ScrollArea className="h-[220px] pr-3">
+            <div className="relative mb-2">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={tagSearch}
+                onChange={e => setTagSearch(e.target.value)}
+                placeholder="Поиск тега..."
+                className="pl-8 h-8 text-xs bg-background/50 border-border"
+              />
+            </div>
+            <ScrollArea className="h-[200px] pr-3">
               <div className="space-y-2.5">
-                {filtersData?.tags.map(tag => (
+                {filteredTags.map(tag => (
                   <div key={tag} className="flex items-center space-x-2">
                     <Checkbox
                       id={`tag-${tag}`}
@@ -179,11 +220,15 @@ export default function Recommendations() {
                     ))}
                   </div>
                 )}
+                {filtersData && filteredTags.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-2">Теги не найдены</p>
+                )}
               </div>
             </ScrollArea>
           </div>
         </div>
 
+        {/* Активные фильтры (бейджи) */}
         {(selectedGenres.length > 0 || selectedTags.length > 0) && (
           <div className="space-y-2">
             {selectedGenres.map(g => (
@@ -210,13 +255,14 @@ export default function Recommendations() {
         )}
       </div>
 
+      {/* Результаты */}
       <div className="flex-1 space-y-6">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Recommended For You</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Рекомендации для вас</h1>
           <p className="text-muted-foreground mt-1">
             {recommendationsData
-              ? `${recommendationsData.totalFound} games found based on your playtime`
-              : "Analysing your gaming preferences..."}
+              ? `Найдено ${recommendationsData.totalFound} игр на основе вашей статистики`
+              : "Анализируем ваши игровые предпочтения..."}
           </p>
         </div>
 
@@ -233,15 +279,15 @@ export default function Recommendations() {
         ) : recommendationsData?.recommendations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed rounded-lg bg-card/30">
             <SlidersHorizontal className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
-            <h3 className="text-xl font-bold mb-2">No games found</h3>
+            <h3 className="text-xl font-bold mb-2">Игры не найдены</h3>
             <p className="text-muted-foreground max-w-md">
               {activeFilters > 0
-                ? "Try removing some filters or importing your library if you haven't already."
-                : "Import your Steam library first so we can generate recommendations for you."}
+                ? "Попробуйте снять некоторые фильтры или сначала импортируйте библиотеку Steam."
+                : "Сначала синхронизируйте библиотеку Steam, чтобы мы могли составить рекомендации."}
             </p>
             {activeFilters > 0 && (
               <Button variant="outline" size="sm" className="mt-4" onClick={clearAll}>
-                Clear all filters
+                Сбросить все фильтры
               </Button>
             )}
           </div>

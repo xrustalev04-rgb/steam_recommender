@@ -31,8 +31,8 @@ export default function Dashboard() {
     mutation: {
       onSuccess: (data) => {
         toast({
-          title: "Import Complete",
-          description: data.message || `Successfully imported ${data.gamesImported} games.`,
+          title: "Импорт завершён",
+          description: data.message || `Успешно импортировано ${data.gamesImported} игр.`,
         });
         queryClient.invalidateQueries({ queryKey: getGetLibraryStatsQueryKey(steamId) });
         queryClient.invalidateQueries({ queryKey: getGetLibraryQueryKey(steamId) });
@@ -40,8 +40,8 @@ export default function Dashboard() {
       },
       onError: () => {
         toast({
-          title: "Import Failed",
-          description: "There was an error importing your library. Make sure your profile is set to Public.",
+          title: "Ошибка импорта",
+          description: "Не удалось импортировать библиотеку. Убедитесь, что профиль и данные об играх открыты для всех.",
           variant: "destructive"
         });
       }
@@ -58,8 +58,8 @@ export default function Dashboard() {
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Library Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Overview of your Steam gaming history</p>
+          <h1 className="text-3xl font-bold tracking-tight">Дашборд библиотеки</h1>
+          <p className="text-muted-foreground mt-1">Обзор вашей игровой истории в Steam</p>
         </div>
         
         <Button 
@@ -70,12 +70,12 @@ export default function Dashboard() {
           {isImporting ? (
             <>
               <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-              Importing Library...
+              Импортируем...
             </>
           ) : (
             <>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Sync Library
+              Синхронизировать
             </>
           )}
         </Button>
@@ -91,12 +91,12 @@ export default function Dashboard() {
         <Card className="border-dashed bg-card/50">
           <CardContent className="flex flex-col items-center justify-center h-64 text-center">
             <Gamepad2 className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
-            <h3 className="text-lg font-semibold mb-2">No data available</h3>
+            <h3 className="text-lg font-semibold mb-2">Данные отсутствуют</h3>
             <p className="text-muted-foreground mb-4 max-w-md">
-              We need to sync your Steam library to generate insights and recommendations.
+              Синхронизируйте библиотеку Steam, чтобы получить статистику и рекомендации.
             </p>
             <Button onClick={handleImport} disabled={isImporting}>
-              {isImporting ? "Importing..." : "Sync Now"}
+              {isImporting ? "Импортируем..." : "Синхронизировать"}
             </Button>
           </CardContent>
         </Card>
@@ -105,31 +105,31 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="bg-card/50 backdrop-blur">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Total Games</CardTitle>
+                <CardTitle className="text-sm font-medium text-muted-foreground">Всего игр</CardTitle>
                 <Gamepad2 className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{stats.totalGames.toLocaleString()}</div>
+                <div className="text-3xl font-bold">{stats.totalGames.toLocaleString("ru-RU")}</div>
               </CardContent>
             </Card>
             
             <Card className="bg-card/50 backdrop-blur">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Total Playtime</CardTitle>
+                <CardTitle className="text-sm font-medium text-muted-foreground">Общее время</CardTitle>
                 <Clock className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{Math.round(stats.totalPlaytimeHours).toLocaleString()}h</div>
+                <div className="text-3xl font-bold">{Math.round(stats.totalPlaytimeHours).toLocaleString("ru-RU")} ч</div>
               </CardContent>
             </Card>
 
             <Card className="bg-card/50 backdrop-blur">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">Average per Game</CardTitle>
+                <CardTitle className="text-sm font-medium text-muted-foreground">Среднее на игру</CardTitle>
                 <BarChart3 className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{Math.round(stats.averagePlaytimeHours)}h</div>
+                <div className="text-3xl font-bold">{Math.round(stats.averagePlaytimeHours)} ч</div>
               </CardContent>
             </Card>
           </div>
@@ -139,7 +139,7 @@ export default function Dashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-primary" />
-                  Most Played Games
+                  Самые играемые игры
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex-1">
@@ -157,7 +157,7 @@ export default function Dashboard() {
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{game.name}</p>
-                        <p className="text-xs text-muted-foreground">{Math.round(game.playtimeForever / 60)}h played</p>
+                        <p className="text-xs text-muted-foreground">{Math.round(game.playtimeForever / 60)} ч сыграно</p>
                       </div>
                     </div>
                   ))}
@@ -167,7 +167,7 @@ export default function Dashboard() {
 
             <Card className="bg-card/50 backdrop-blur border-card-border flex flex-col">
               <CardHeader>
-                <CardTitle className="text-lg">Top Genres</CardTitle>
+                <CardTitle className="text-lg">Топ жанров</CardTitle>
               </CardHeader>
               <CardContent className="flex-1 min-h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -177,6 +177,7 @@ export default function Dashboard() {
                     <Tooltip 
                       cursor={{fill: 'hsl(var(--secondary))'}}
                       contentStyle={{backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', borderRadius: '8px'}}
+                      formatter={(value: number) => [`${value} игр`, "Количество"]}
                     />
                     <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
                   </BarChart>

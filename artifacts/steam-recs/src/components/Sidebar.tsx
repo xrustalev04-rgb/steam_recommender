@@ -19,9 +19,9 @@ export function Sidebar() {
   if (!currentSteamId) return null;
 
   const links = [
-    { href: `/dashboard/${currentSteamId}`, label: "Dashboard", icon: LayoutDashboard },
-    { href: `/recommendations/${currentSteamId}`, label: "Recommendations", icon: Library },
-    { href: `/favorites/${currentSteamId}`, label: "Favorites", icon: Star },
+    { href: `/dashboard/${currentSteamId}`, label: "Дашборд", icon: LayoutDashboard },
+    { href: `/recommendations/${currentSteamId}`, label: "Рекомендации", icon: Library },
+    { href: `/favorites/${currentSteamId}`, label: "Избранное", icon: Star },
   ];
 
   return (
@@ -29,7 +29,7 @@ export function Sidebar() {
       <div className="p-6">
         <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
           <span className="bg-primary text-primary-foreground p-1 rounded">
-            <svg xmlns="http://www.w3.org/polygons" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3-13.5V9h-1.5v2.5H15v1.5h-1.5V17h-1.5v-4H10.5V9h-1.5V6.5H12V5h1.5v1.5H15z" /></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3-13.5V9h-1.5v2.5H15v1.5h-1.5V17h-1.5v-4H10.5V9h-1.5V6.5H12V5h1.5v1.5H15z" /></svg>
           </span>
           SteamRecs
         </h1>
@@ -67,7 +67,7 @@ export function Sidebar() {
             <button
               onClick={() => setCurrentSteamId(null)}
               className="p-2 text-muted-foreground hover:text-destructive transition-colors"
-              title="Log out"
+              title="Выйти"
             >
               <LogOut size={16} />
             </button>

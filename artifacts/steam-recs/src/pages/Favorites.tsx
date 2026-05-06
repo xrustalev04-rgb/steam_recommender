@@ -40,9 +40,9 @@ export default function Favorites() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
             <Star className="text-yellow-400 fill-yellow-400" />
-            Your Favorites
+            Избранное
           </h1>
-          <p className="text-muted-foreground mt-1">Games you've saved for later</p>
+          <p className="text-muted-foreground mt-1">Сохранённые игры для ознакомления</p>
         </div>
       </div>
 
@@ -59,14 +59,14 @@ export default function Favorites() {
       ) : !favorites || favorites.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-card-border rounded-lg bg-card/30">
           <Star className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
-          <h3 className="text-xl font-bold mb-2">No favorites yet</h3>
+          <h3 className="text-xl font-bold mb-2">Избранное пусто</h3>
           <p className="text-muted-foreground mb-6 max-w-md">
-            You haven't saved any games to your favorites. Head over to recommendations to find games you'll love.
+            Вы ещё не сохранили ни одной игры. Перейдите в раздел рекомендаций, чтобы найти игры, которые вам понравятся.
           </p>
           <Link href={`/recommendations/${steamId}`}>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
               <Library className="mr-2 h-4 w-4" />
-              Browse Recommendations
+              Смотреть рекомендации
             </Button>
           </Link>
         </div>

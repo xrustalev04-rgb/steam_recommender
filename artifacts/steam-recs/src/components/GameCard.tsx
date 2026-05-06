@@ -44,7 +44,7 @@ export function GameCard({ game, isFavorite, onToggleFavorite }: GameCardProps) 
         {matchScore != null && (
           <div className="absolute top-2 left-2 z-10">
             <Badge variant="outline" className={cn("backdrop-blur-md font-bold", scoreColor)}>
-              {Math.round(matchScore * 100)}% Match
+              {Math.round(matchScore * 100)}% совпадение
             </Badge>
           </div>
         )}
@@ -55,7 +55,7 @@ export function GameCard({ game, isFavorite, onToggleFavorite }: GameCardProps) 
             onToggleFavorite();
           }}
           className="absolute top-2 right-2 z-10 p-2 rounded-full bg-background/60 backdrop-blur-md border border-border hover:bg-background transition-colors"
-          title={isFavorite ? "Remove from favorites" : "Add to favorites"}
+          title={isFavorite ? "Убрать из избранного" : "Добавить в избранное"}
         >
           <Heart
             size={16}
